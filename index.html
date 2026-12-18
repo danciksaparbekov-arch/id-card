@@ -1559,7 +1559,7 @@ header h1 {
     var cloneSheetPass = cloneDoc.querySelector('#sheet-pass');
     if (cloneSheetPass) cloneSheetPass.textContent = current.temp_pass || '063746';
 
-    var htmlContent = '<!doctype html>
+    var htmlContent = '<!doctype html>\n' + cloneDoc.outerHTML;
 ' + cloneDoc.outerHTML;
     var blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
     var url = URL.createObjectURL(blob);
