@@ -308,6 +308,12 @@ header h1 {
   color: var(--header-blue);
 }
 
+.drawer-btn.copy-link {
+  grid-column: 1 / -1;
+  background: #eef4fc;
+  color: var(--header-blue);
+}
+
 .drawer-btn.export {
   grid-column: 1 / -1;
   background: #101828;
@@ -1178,6 +1184,10 @@ header h1 {
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         Дублировать
       </button>
+      <button class="drawer-btn copy-link" id="btn-copy-link">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        Копировать ссылку
+      </button>
       <button class="drawer-btn export" id="btn-export-html">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Скачать как отдельный HTML
@@ -1283,6 +1293,49 @@ header h1 {
       state.activeId = found.id;
     }
     return found;
+  }
+
+  function encodeProfileShareHash(prof) {
+    var payload = {
+      fields: prof.fields,
+      temp_pass: prof.temp_pass,
+      num_front: prof.num_front,
+      num_back: prof.num_back
+    };
+    var json = JSON.stringify(payload);
+    var bytes = new TextEncoder().encode(json);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return 'p=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decodeProfileShareHash() {
+    var h = (location.hash || '').replace(/^#/, '');
+    var match = h.match(/(?:^|&)p=([A-Za-z0-9\-_]+)/);
+    if (!match) return null;
+    try {
+      var b64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  var shared = decodeProfileShareHash();
+  if (shared && shared.fields) {
+    var imported = createProfileObject({
+      temp_pass: shared.temp_pass || '063746',
+      num_front: shared.num_front !== undefined ? shared.num_front : '1',
+      num_back: shared.num_back !== undefined ? shared.num_back : '2',
+      fields: shared.fields
+    });
+    state.list.unshift(imported);
+    state.activeId = imported.id;
+    saveState();
   }
 
   var fVals = document.querySelectorAll('.f-val');
@@ -1453,6 +1506,26 @@ header h1 {
     closeProfilesDrawer();
   });
 
+  var copyLinkBtn = document.getElementById('btn-copy-link');
+  if (copyLinkBtn) {
+    copyLinkBtn.addEventListener('click', function() {
+      var current = getActiveProfile();
+      var shareUrl = location.origin + location.pathname + '#' + encodeProfileShareHash(current);
+      var done = function() {
+        var prev = copyLinkBtn.lastChild.textContent;
+        copyLinkBtn.lastChild.textContent = ' Скопировано!';
+        setTimeout(function() { copyLinkBtn.lastChild.textContent = prev; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(done).catch(function() {
+          prompt('Скопируйте ссылку:', shareUrl);
+        });
+      } else {
+        prompt('Скопируйте ссылку:', shareUrl);
+      }
+    });
+  }
+
   document.getElementById('btn-export-html').addEventListener('click', function() {
     var current = getActiveProfile();
     var cloneDoc = document.documentElement.cloneNode(true);
@@ -1486,7 +1559,8 @@ header h1 {
     var cloneSheetPass = cloneDoc.querySelector('#sheet-pass');
     if (cloneSheetPass) cloneSheetPass.textContent = current.temp_pass || '063746';
 
-    var htmlContent = '<!doctype html>\n' + cloneDoc.outerHTML;
+    var htmlContent = '<!doctype html>
+' + cloneDoc.outerHTML;
     var blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
     var url = URL.createObjectURL(blob);
 
