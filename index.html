@@ -510,6 +510,15 @@ header h1 {
   object-fit: contain;
   margin-top: -2px;
   margin-left: -2px;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sig-img:hover {
+  background-color: rgba(21, 87, 153, 0.08);
+  box-shadow: 0 0 0 1px rgba(21, 87, 153, 0.25);
 }
 
 .col-info {
@@ -980,7 +989,7 @@ header h1 {
 
                 <div class="sig-block">
                   <span class="sig-lbl">Колу / Подпись<br>/ Signature</span>
-                  <img src="https://i.ibb.co/FksT0HVV/azem-sig11-removebg-preview.png" alt="Подпись" class="sig-img">
+                  <img id="user-sig" src="https://i.ibb.co/FksT0HVV/azem-sig11-removebg-preview.png" alt="Подпись" class="sig-img" title="Нажмите, чтобы загрузить подпись">
                 </div>
               </div>
 
@@ -1138,7 +1147,7 @@ header h1 {
   <div class="confirm-dialog" id="confirm-dialog">
     <div class="confirm-box">
       <div class="confirm-title">Сбросить текущий паспорт?</div>
-      <div class="confirm-desc">Все отредактированные поля и фотография этого профиля вернутся к стандартным значениям.</div>
+      <div class="confirm-desc">Все отредактированные поля, фотография и подпись этого профиля вернутся к стандартным значениям.</div>
       <div class="confirm-actions">
         <button class="confirm-btn cancel" id="confirm-cancel">Отмена</button>
         <button class="confirm-btn danger" id="confirm-ok">Сбросить</button>
@@ -1181,8 +1190,9 @@ header h1 {
 
 </div>
 
-<!-- Скрытый input для загрузки фото -->
+<!-- Скрытые input для загрузки фото и подписи -->
 <input type="file" id="photo-upload" accept="image/*" style="display: none;">
+<input type="file" id="sig-upload" accept="image/*" style="display: none;">
 
 <script>
 (function(){
@@ -1191,6 +1201,7 @@ header h1 {
   var ACTIVE_ID_STORAGE_KEY = 'kg_id_cards_active_id_v1';
 
   var DEFAULT_PHOTO = 'https://i.ibb.co/1J6t3Y2y/azem-photo11.png';
+  var DEFAULT_SIGNATURE = 'https://i.ibb.co/FksT0HVV/azem-sig11-removebg-preview.png';
   var DEFAULT_FIELDS = {
     name: 'АЗЕМ / AZEM',
     surname: 'ТАШМАТОВА / TASHMATOVA',
@@ -1211,6 +1222,7 @@ header h1 {
     var base = {
       id: 'prof_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
       photo: DEFAULT_PHOTO,
+      signature: DEFAULT_SIGNATURE,
       temp_pass: '063746',
       num_front: '1',
       num_back: '2',
@@ -1218,6 +1230,7 @@ header h1 {
     };
     if (overrides) {
       if (overrides.photo) base.photo = overrides.photo;
+      if (overrides.signature) base.signature = overrides.signature;
       if (overrides.temp_pass) base.temp_pass = overrides.temp_pass;
       if (overrides.num_front !== undefined) base.num_front = overrides.num_front;
       if (overrides.num_back !== undefined) base.num_back = overrides.num_back;
@@ -1281,6 +1294,8 @@ header h1 {
   var photoFrame = document.getElementById('photo-frame');
   var userPhoto = document.getElementById('user-photo');
   var photoUpload = document.getElementById('photo-upload');
+  var userSig = document.getElementById('user-sig');
+  var sigUpload = document.getElementById('sig-upload');
   var resetBtn = document.getElementById('reset-btn');
   var confirmDialog = document.getElementById('confirm-dialog');
   var confirmCancel = document.getElementById('confirm-cancel');
@@ -1307,6 +1322,7 @@ header h1 {
     if (cardNum0El) cardNum0El.textContent = prof.num_front !== undefined ? prof.num_front : '1';
     if (cardNum1El) cardNum1El.textContent = prof.num_back !== undefined ? prof.num_back : '2';
     if (userPhoto) userPhoto.src = prof.photo || DEFAULT_PHOTO;
+    if (userSig) userSig.src = prof.signature || DEFAULT_SIGNATURE;
   }
 
   function renderProfilesDrawer() {
@@ -1424,6 +1440,7 @@ header h1 {
     var current = getActiveProfile();
     var copy = createProfileObject({
       photo: current.photo,
+      signature: current.signature,
       temp_pass: current.temp_pass,
       num_front: current.num_front,
       num_back: current.num_back,
@@ -1453,6 +1470,9 @@ header h1 {
     });
     var clonePhoto = cloneDoc.querySelector('#user-photo');
     if (clonePhoto) clonePhoto.setAttribute('src', current.photo || DEFAULT_PHOTO);
+
+    var cloneSig = cloneDoc.querySelector('#user-sig');
+    if (cloneSig) cloneSig.setAttribute('src', current.signature || DEFAULT_SIGNATURE);
 
     var cloneNum0 = cloneDoc.querySelector('#card-num-0');
     if (cloneNum0) cloneNum0.textContent = current.num_front !== undefined ? current.num_front : '1';
@@ -1583,6 +1603,49 @@ header h1 {
     });
   }
 
+  if (userSig && sigUpload) {
+    userSig.addEventListener('pointerdown', function(e) {
+      e.stopPropagation();
+    });
+
+    userSig.addEventListener('click', function(e) {
+      e.stopPropagation();
+      sigUpload.click();
+    });
+
+    sigUpload.addEventListener('change', function(e) {
+      var file = e.target.files[0];
+      if (!file) return;
+
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        var img = new Image();
+        img.onload = function() {
+          var canvas = document.createElement('canvas');
+          var maxW = 400;
+          var maxH = 180;
+          var w = img.width;
+          var h = img.height;
+          var scale = Math.min(1, maxW / w, maxH / h);
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          var compressedSigUrl = canvas.toDataURL('image/png');
+          userSig.src = compressedSigUrl;
+
+          var prof = getActiveProfile();
+          prof.signature = compressedSigUrl;
+          saveState();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      sigUpload.value = '';
+    });
+  }
+
   applyProfileToDOM(getActiveProfile());
 
   if (resetBtn && confirmDialog) {
@@ -1596,6 +1659,7 @@ header h1 {
     confirmOk.addEventListener('click', function() {
       var prof = getActiveProfile();
       prof.photo = DEFAULT_PHOTO;
+      prof.signature = DEFAULT_SIGNATURE;
       prof.temp_pass = '063746';
       prof.num_front = '1';
       prof.num_back = '2';
@@ -1671,7 +1735,7 @@ header h1 {
   }
 
   stack.addEventListener('pointerdown', function(e) {
-    if (e.target.closest('.photo-frame') || e.target.closest('.card-num') || e.target.closest('.card-back-num')) return;
+    if (e.target.closest('.photo-frame') || e.target.closest('#user-sig') || e.target.closest('.card-num') || e.target.closest('.card-back-num')) return;
     if (isAnimating) return;
 
     isDragging = true;
